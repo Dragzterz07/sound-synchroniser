@@ -5,15 +5,11 @@ from collections.abc import Callable
 
 from audio_sync.protocol import (
     CHANNELS,
-    CHUNK_DURATION_S,
-    CHUNK_FRAMES,
+    CHUNK_LATENCY_MS,
+    CHUNK_PCM_BYTES,
     SAMPLE_RATE,
-    SAMPLE_WIDTH_BYTES,
+    UINT32_MASK,
 )
-
-CHUNK_PCM_BYTES = CHUNK_FRAMES * CHANNELS * SAMPLE_WIDTH_BYTES  # 1920 bytes for 10 ms
-CHUNK_LATENCY_MS = int(CHUNK_DURATION_S * 1000)
-UINT32_MASK = 0xFFFFFFFF
 
 
 # Pipe reads can return fewer bytes than requested; loop until `size` bytes arrive or EOF.

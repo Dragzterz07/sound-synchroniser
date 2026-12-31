@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from audio_sync.protocol import CHUNK_DURATION_S
-from host.capture import CHUNK_PCM_BYTES, UINT32_MASK, PipeWireCapture
+from audio_sync.protocol import CHUNK_DURATION_S, CHUNK_PCM_BYTES, UINT32_MASK
+from host.capture import PipeWireCapture
 
 SINK_NAME = "sound_sync_sink"
 SOURCE_NAME = f"{SINK_NAME}.monitor"

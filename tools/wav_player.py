@@ -1,12 +1,13 @@
 import queue
 import sys
 import threading
+import time
 import wave
 
 import numpy as np
 import sounddevice as sd
 
-from audio_sync.protocol import CHUNK_FRAMES, DTYPE
+from audio_sync.protocol import CHUNK_FRAMES, DTYPE, SAMPLE_WIDTH_BYTES
 
 
 class WavPlayer:
@@ -15,12 +16,11 @@ class WavPlayer:
         self.path = path
         self.device = device
 
-        wav_file = wave.open(path, "rb")
-        if wav_file.getsampwidth() != 2:
-            raise ValueError("Only 16-bit PCM WAV files are supported")
-        self.channels = wav_file.getnchannels()
-        self.sample_rate = wav_file.getframerate()
-        wav_file.close()
+        with wave.open(path, "rb") as wav_file:
+            if wav_file.getsampwidth() != SAMPLE_WIDTH_BYTES:
+                raise ValueError("Only 16-bit PCM WAV files are supported")
+            self.channels = wav_file.getnchannels()
+            self.sample_rate = wav_file.getframerate()
 
         # Queue holds type ndarray
         self._q = queue.Queue(maxsize=32)
@@ -32,15 +32,14 @@ class WavPlayer:
 
     # Producer thread: reads fixed-size PCM chunks into the queue, then sends None for EOF
     def _reader(self) -> None:
-        wav_file = wave.open(self.path, "rb")
-        while not self._stop_evt.is_set():
-            raw = wav_file.readframes(CHUNK_FRAMES)
-            if not raw:
-                break
+        with wave.open(self.path, "rb") as wav_file:
+            while not self._stop_evt.is_set():
+                raw = wav_file.readframes(CHUNK_FRAMES)
+                if not raw:
+                    break
 
-            chunk = np.frombuffer(raw, dtype=np.int16).reshape(-1, self.channels)
-            self._q.put(chunk)
-        wav_file.close()
+                chunk = np.frombuffer(raw, dtype=np.int16).reshape(-1, self.channels)
+                self._q.put(chunk)
         self._q.put(None)
 
     # PortAudio callback: fills outdata non-blockingly, zero-pads on underrun/EOF
@@ -67,7 +66,7 @@ class WavPlayer:
             if chunk is None:
                 outdata[written:] = 0
                 self._finished.set()
-                raise sd.CallbackStop
+                raise sd.CallbackStop()
 
             need = frames - written
             if len(chunk) <= need:
@@ -81,11 +80,11 @@ class WavPlayer:
 
     # Starts reader thread, pre-fills queue, and streams audio until finished
     def play(self) -> None:
-        reader = threading.Thread(target=self._reader, daemon=True)
+        reader = threading.Thread(target=self._reader, name="wav-reader", daemon=True)
         reader.start()
 
         while self._q.qsize() < 4 and reader.is_alive():
-            threading.Event().wait(0.005)
+            time.sleep(0.005)
 
         with sd.OutputStream(
             samplerate=self.sample_rate,
