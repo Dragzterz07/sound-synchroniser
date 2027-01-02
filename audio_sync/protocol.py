@@ -13,6 +13,9 @@ UINT32_MASK = 0xFFFFFFFF
 AUDIO_PORT = 50005
 SYNC_PORT = 50006
 
+SYNC_REQUEST = struct.Struct("!d")    # client sends t0 (8 bytes)
+SYNC_REPLY = struct.Struct("!ddd")    # host replies t0, t1, t2 (24 bytes)
+
 # Network byte order: uint32 seq (4 bytes) + float64 play_at (8 bytes)
 HEADER = struct.Struct("!Id")
 HEADER_SIZE = HEADER.size
